@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Check-in Festa</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f9f9f9; }
+    h1 { text-align: center; }
+    input[type="text"], input[type="tel"] {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 5px;
+      background-color: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td {
+      padding: 10px;
+      border: 1px solid #ddd;
+      text-align: left;
+    }
+    th { background-color: #f0f0f0; }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 60px;
+      height: 30px;
+    }
+    .switch input { display: none; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 34px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: #28a745;
+    }
+    input:checked + .slider:before {
+      transform: translateX(30px);
+    }
+    .switch-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    tr.present {
+      background-color: #d4edda;
+    }
+  </style>
+</head>
+<body>
+  <h1>Check-in Festa 4 Settembre</h1>
+
+  <input type="text" id="searchInput" placeholder="Cerca per nome, cognome o numero..." onkeyup="searchGuest()"/>
+
+  <h2>Aggiungi Partecipante</h2>
+  <input type="text" id="newNome" placeholder="Nome"/>
+  <input type="text" id="newCognome" placeholder="Cognome"/>
+  <input type="tel" id="newNumero" placeholder="Numero"/>
+  <button onclick="aggiungiPartecipante()">Aggiungi</button>
+
+  <table id="guestTable">
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>Cognome</th>
+        <th>Numero</th>
+        <th>Presenza</th><th>Azioni</th>
+      </tr>
+    </thead>
+    <tbody id="guestList">
+    <!-- Le righe verranno aggiunte dinamicamente -->
+    </tbody>
+  </table>
+
+  <script>
+    const scriptURL = "https://script.google.com/macros/s/AKfycbyHszBdylmT4QZjgVQYsX_8MSgiBirtqtXl3Snx-MP8PsxqOoSLDhtReJexQlkjalYJQQ/exec";
+
+    function searchGuest() {
+      const input = document.getElementById("searchInput").value.toLowerCase();
+      const rows = document.querySelectorAll("#guestTable tbody tr");
+      rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        row.style.display = text.includes(input) ? "" : "none";
+      });
+    }
+
+    function aggiungiPartecipante() {
+      const nome = document.getElementById("newNome").value;
+      const cognome = document.getElementById("newCognome").value;
+      const numero = document.getElementById("newNumero").value;
+      const presente = false;
+
+      if (!nome || !cognome || !numero) return alert("Inserisci tutti i campi.");
+
+      aggiungiRigaTabella(nome, cognome, numero, presente);
+      salvaSuFoglio(nome, cognome, numero, presente);
+
+      document.getElementById("newNome").value = "";
+      document.getElementById("newCognome").value = "";
+      document.getElementById("newNumero").value = "";
+    }
+
+    function aggiungiRigaTabella(nome, cognome, numero, presente) {
+      const table = document.getElementById("guestList");
+      const row = table.insertRow();
+      const cell1 = row.insertCell(0);
+      const cell2 = row.insertCell(1);
+      const cell3 = row.insertCell(2);
+      const cell4 = row.insertCell(3);
+
+      cell1.textContent = nome;
+      cell2.textContent = cognome;
+      cell3.textContent = numero;
+      cell4.innerHTML = `
+        <label class="switch-label">
+          ❌
+          <label class="switch">
+            <input type="checkbox" onchange="togglePresenza(this)">
+            <span class="slider"></span>
+          </label>
+          ✅
+        </label>
+      `;
+
+      const cell5 = row.insertCell(4);
+      cell5.innerHTML = `
+        <button onclick="modificaRiga(this)">✏️</button>
+        <button onclick="salvaModifica(this)">💾</button>
+        <button onclick="eliminaRiga(this)">🗑️</button>
+      `;
+
+        <label class="switch-label">
+          ❌
+          <label class="switch">
+            <input type="checkbox" onchange="togglePresenza(this)">
+            <span class="slider"></span>
+          </label>
+          ✅
+        </label>
+      `;
+    }
+
+    function togglePresenza(checkbox) {
+      const row = checkbox.closest("tr");
+      const nome = row.cells[0].textContent;
+      const cognome = row.cells[1].textContent;
+      const numero = row.cells[2].textContent;
+      const presente = checkbox.checked;
+
+      if (presente) {
+        row.classList.add("present");
+      } else {
+        row.classList.remove("present");
+      }
+
+      salvaSuFoglio(nome, cognome, numero, presente);
+    }
+
+    function salvaSuFoglio(nome, cognome, numero, presente) {
+      fetch(scriptURL, {
+        method: "POST",
+        body: JSON.stringify({ nome, cognome, numero, presente }),
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+      .then(response => console.log("Dati salvati"))
+      .catch(error => console.error("Errore nel salvataggio", error));
+    }
+  
+    function modificaRiga(button) {
+      const row = button.closest("tr");
+      for (let i = 0; i < 3; i++) {
+        const cell = row.cells[i];
+        const text = cell.textContent;
+        cell.innerHTML = `<input type="text" value="${text}">`;
+      }
+    }
+
+    function salvaModifica(button) {
+      const row = button.closest("tr");
+      const inputs = row.querySelectorAll("input[type='text']");
+      const nome = inputs[0].value;
+      const cognome = inputs[1].value;
+      const numero = inputs[2].value;
+
+      row.cells[0].textContent = nome;
+      row.cells[1].textContent = cognome;
+      row.cells[2].textContent = numero;
+
+      const presente = row.classList.contains("present");
+      salvaSuFoglio(nome, cognome, numero, presente);
+    }
+
+    function eliminaRiga(button) {
+      const row = button.closest("tr");
+      row.remove();
+      // opzionalmente: invia richiesta di cancellazione lato Google Sheets (da implementare)
+    }
+
+  </script>
+</body>
+</html>
